@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carico Opzioni</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Carico Opzioni">
+<meta name="claude:search" content="Registro di operazioni in opzioni, anche a più gambe, raggruppate per strategia: si inseriscono con menu a tendina o a voce e calcola il carico netto, il risultato delle chiusure e l’esportazione CSV.">
+<style>
+:root{--bg:#eef2f5;--card:#fff;--ink:#14283a;--mut:#5b6e7f;--line:#cbd6df;--acc:#0b6e75;--on:#fff;--up:#177245;--dn:#b3342d}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1a23;--card:#182733;--ink:#e6eef4;--mut:#94a8b8;--line:#2e4353;--acc:#4cc3c7;--on:#06262a;--up:#62c78f;--dn:#f08a80}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1a23;--card:#182733;--ink:#e6eef4;--mut:#94a8b8;--line:#2e4353;--acc:#4cc3c7;--on:#06262a;--up:#62c78f;--dn:#f08a80}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:560px;margin:auto;padding:16px}
+h1{font-size:1.5rem;margin:0 0 12px}h2{font-size:1.1rem;margin:24px 0 8px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.w{grid-column:1/-1}
+label{font-size:.85rem;color:var(--mut);display:block;min-width:0}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
+button{cursor:pointer}.p{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+.row{background:var(--card);border-left:4px solid var(--acc);border-radius:6px;padding:10px 12px;margin-bottom:8px}
+.big{font-size:1.5rem;font-weight:700}small{color:var(--mut)}
+.row button{width:auto;padding:4px 10px;font-size:.85rem;float:right}
+#msg{color:var(--dn);min-height:1.4em;margin:8px 0}
+label input,label select,label textarea,#q{font-size:16px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal button{padding:8px 0}
+summary{font-size:1.1rem;font-weight:700;padding:12px 0;cursor:pointer}details{border-top:1px solid var(--line);margin-bottom:8px}
+.row .bt{gap:12px;margin:6px 0}.row .bt button[data-v]{flex:1;padding:11px 8px;font-size:1rem;font-weight:700;color:var(--mut);background:transparent;border:1px dashed var(--line);opacity:.5}
+[data-v=BO]{--k:#177245}[data-v=SO]{--k:#c42b22}[data-v=CALL]{--k:#1d5fbf}[data-v=PUT]{--k:#f57c00}
+.row .bt button[data-v][aria-pressed=true]{opacity:1;color:#fff;background:var(--k);border:3px solid var(--ink)}
+.bt{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.bt button{width:auto;float:none;padding:6px 10px;font-size:.85rem}.bt button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+</style></head><body><main>
+<h1>Carico Opzioni</h1>
+<h2>Le mie strategie</h2><label>Nome strategia<select id="ft"><option value="">Tutte</option></select></label><p></p><div id="strat"></div>
+<h2>Operazione</h2>
+<div class="g">
+<label class="w">Strategie attive<select id="sa"></select></label>
+<label class="w">Nome strategia<input id="sn" placeholder="Scrivi un nome nuovo"></label>
+<label class="w">Operazione<select id="az"><option value="O">Apertura</option><option value="BC">Ricompro per chiudere</option><option value="SC">Vendo per chiudere</option><option value="EX">Scaduta senza valore</option><option value="AS">Assegnata / esercitata</option></select></label>
+<div class="w"><label>Titolo<input id="tk" list="tks" autocapitalize="characters"></label><div id="rapidi" class="bt"><button>XSP</button><button>VIX</button></div></div><datalist id="tks"></datalist>
+<div class="w">Combinazione<div id="cbb" class="bt"></div><select id="cb" hidden></select></div>
+<div id="gambe" class="w"></div><button id="piu" class="w">Aggiungi gamba</button>
+<div style="font-size:.85rem;color:var(--mut)">Scadenza<button id="scb" style="font-size:16px">Scegli la data</button><input id="sc" type="hidden"></div><div id="cal" class="w" hidden></div>
+<div><label for="q">Contratti</label><div style="display:flex;gap:6px"><button id="meno" aria-label="Togli un contratto" style="width:44px;flex:none">−</button><input id="q" inputmode="numeric" value="1" style="text-align:center"><button id="agg" aria-label="Aggiungi un contratto" style="width:44px;flex:none">+</button></div></div>
+<label>Commissione $ per contratto<input id="cm" inputmode="decimal" value="1"></label>
+<div class="w" style="font-size:.85rem;color:var(--mut)">Data di apertura / operazione<button id="dtb" style="font-size:16px"></button><input id="dt" type="hidden"></div><div id="cald" class="w" hidden></div>
+<button id="salva" class="p w">Salva operazione</button></div>
+<div id="msg" role="status">Carico i dati…</div>
+<details><summary>Payoff e P/L</summary><label>Strategia<select id="fp"></select></label><div id="pay"></div></details>
+<details><summary>Posizioni aperte</summary><label>Strategia<select id="fa"></select></label><p></p><div id="aperte"></div></details>
+<details><summary>Storico</summary><label>Strategia<select id="fs"></select></label><p></p><div id="storico"></div></details>
+<button id="csv" hidden></button>
+
+<h2>Detta o scrivi</h2><label>Operazione a parole
+<textarea id="voce" rows="2" placeholder="Strategia Wheel, vendo 2 put NVDA strike 150 scadenza 18 dicembre premio 3,50"></textarea></label>
+<div class="g" style="margin-top:8px"><button id="mic" hidden>🎤 Parla</button><button id="leggi" class="w">Compila i campi dal testo</button></div>
+<div id="foto" hidden><h2>Importa da screenshot</h2><label>Screenshot delle posizioni IBKR<input id="img" type="file" accept="image/*"></label><div id="letto"></div></div>
+</main><script>
+const $=i=>document.getElementById(i);
+const oggi=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+let mese,campo='sc',auto=oggi();
+function mostraSc(){for(const i of['sc','dt']){const v=$(i).value;$(i+'b').textContent=v?v.split('-').reverse().join('/'):'Scegli la data'}$('cal').hidden=$('cald').hidden=true}
+document.addEventListener('visibilitychange',()=>{if($('dt').value===auto){$('dt').value=oggi();mostraSc()}auto=oggi()});
+function calendario(){
+  const g=document.createElement('div');g.className='cal';
+  const y=mese.getFullYear(),m=mese.getMonth(),due=n=>String(n).padStart(2,'0');
+  const metti=(testo,fn,span)=>{const e=document.createElement(fn?'button':'span');e.textContent=testo;if(fn)e.onclick=fn;if(span)e.style.gridColumn='span '+span;g.append(e)};
+  const sposta=n=>()=>{mese=new Date(y,m+n,1);calendario()};
+  metti('‹',sposta(-1));metti(mese.toLocaleDateString('it-IT',{month:'long',year:'numeric'}),null,5);metti('›',sposta(1));
+  for(const x of'LMMGVSD')metti(x);
+  for(let i=(mese.getDay()+6)%7;i>0;i--)metti('');
+  for(let d=1;d<=new Date(y,m+1,0).getDate();d++)metti(d,()=>{$(campo).value=`${y}-${due(m+1)}-${due(d)}`;mostraSc()});
+  const box=$(campo==='sc'?'cal':'cald');box.textContent='';box.append(g);box.hidden=false;
+}
+for(const[i,c]of[['sc','cal'],['dt','cald']])$(i+'b').onclick=()=>{const chiuso=$(c).hidden;mostraSc();if(!chiuso)return;campo=i;const v=$(i).value||oggi();mese=new Date(+v.slice(0,4),+v.slice(5,7)-1,1);calendario()};
+mostraSc();
+function ricorda(s,t){
+  $('sn').value=s;$('tk').value=t;
+  $('sa').value=[...$('sa').options].some(o=>o.value===s)?s:'';
+  try{localStorage.setItem('ultima',JSON.stringify([s,t]))}catch{}
+}
+try{const u=JSON.parse(localStorage.getItem('ultima'));if(u){$('sn').value=u[0];$('tk').value=u[1]}}catch{}
+$('gambe').addEventListener('change',e=>{const i=e.target;if(i.classList.contains('pr')&&/^\d+$/.test(i.value.trim()))i.value=(Number(i.value)/100).toFixed(2).replace('.',',')});
+$('fa').onchange=()=>disegna();
+$('meno').onclick=()=>{$('q').value=Math.max(1,(Math.round(+$('q').value)||1)-1)};
+$('agg').onclick=()=>{$('q').value=(Math.round(+$('q').value)||0)+1};
+$('dt').value=oggi();
+const num=v=>Number(String(v).trim().replace(',','.'));
+const f=n=>n.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:4});
+const nomi={SO:'Vendo per aprire',BO:'Compro per aprire',BC:'Ricompro',SC:'Vendo per chiudere',EX:'Scaduta',AS:'Assegnata/esercitata'};
+let ops=[],store=null,pronto=false;
+
+function calcola(list){
+  const pos={},chiuse=[];let errore='';
+  for(const o of [...list].sort((a,b)=>a.dt.localeCompare(b.dt)||a.id.localeCompare(b.id))){
+    const sn=o.sn||o.tk;
+    const base=`${o.tk} ${o.tp} ${f(o.st)} ${o.sc.split('-').reverse().join('/')}`;
+    const apre=o.az==='SO'||o.az==='BO';
+    let lato=o.az==='SO'||o.az==='BC'?'short':'long';
+    if(o.az==='EX'||o.az==='AS')lato=pos[sn+'|'+base+'|short']?.q?'short':'long';
+    const k=sn+'|'+base+'|'+lato,p=pos[k]||(pos[k]={sn,o,base,lato,tp:o.tp,st:o.st,q:0,c:0});
+    const unit=o.cm/(o.q*100),segno=lato==='short'?1:-1;
+    if(apre){p.c=(p.c*p.q+(o.pr-segno*unit)*o.q)/(p.q+o.q);p.q+=o.q;continue}
+    if(o.q>p.q){errore=`Chiusura senza posizione sufficiente: ${base}`;continue}
+    p.q-=o.q;
+    if(o.az==='AS'){
+      const az=o.tp==='PUT'?o.st-segno*p.c+o.cm/(o.q*100):o.st+segno*p.c;
+      chiuse.push({sn,x:`${base}: assegnata/esercitata, azioni a ${f(az)}`});
+    }else{
+      const chiusura=o.az==='EX'?0:o.pr;
+      const v=(segno*(p.c-chiusura))*o.q*100-o.cm;
+      chiuse.push({sn,x:`${base}: chiusi ${o.q}, risultato ${f(v)} $`});
+    }
+  }
+  return{aperte:Object.values(pos).filter(p=>p.q),chiuse,errore};
+}
+function riga(box,titolo,grande,sotto,colore){
+  const d=document.createElement('div');d.className='row';
+  if(colore)d.style.borderLeftColor=colore;
+  for(const[tag,t,c]of[['div',titolo],['div',grande,'big'],['small',sotto]]){if(!t)continue;const e=document.createElement(tag);e.textContent=t;if(c)e.className=c;d.append(e)}
+  $(box).append(d);return d;
+}
+function disegna(){
+  for(const i of['strat','aperte','storico','tks','sa'])$(i).textContent='';
+  $('sa').add(new Option('Nuova strategia…',''));
+  const r=calcola(ops);
+  const elenco=[...new Set(ops.map(o=>o.sn||o.tk))],scelta=$('ft').value;
+  $('ft').textContent='';$('ft').add(new Option('Tutte',''));
+  for(const x of elenco)$('ft').add(new Option(x,x));
+  $('ft').value=elenco.includes(scelta)?scelta:'';
+  const fa=r.aperte.some(p=>p.sn===$('fa').value)?$('fa').value:'';
+  $('fa').textContent='';$('fa').add(new Option('Tutte',''));
+  for(const x of new Set(r.aperte.map(p=>p.sn)))$('fa').add(new Option(x,x));
+  $('fa').value=fa;
+  for(const sn of elenco){
+    const mie=ops.filter(o=>(o.sn||o.tk)===sn),ap=r.aperte.filter(p=>p.sn===sn);
+    const cassa=mie.reduce((t,o)=>t+(o.az==='SO'||o.az==='SC'?1:-1)*o.pr*o.q*100-o.cm,0);
+    const n=ap.length?Math.min(...ap.map(p=>p.q)):0,ass=mie.some(o=>o.az==='AS');
+    const grande=`${f(n?Math.abs(cassa):cassa)} $`;
+    const sotto=n?`Carico${cassa>0?' a credito':''}, commissioni incluse`:ass?'Premi netti, azioni escluse':'Risultato della strategia chiusa';
+    if(!$('ft').value||$('ft').value===sn)riga('strat',sn,grande,sotto,cassa<0?'var(--dn)':'var(--up)').querySelector('.big').style.color=cassa<0?'var(--dn)':'var(--up)';
+    for(const p of !fa||fa===sn?ap:[]){
+      const d=riga('aperte',sn);
+      const e=document.createElement('div');e.textContent=`${p.base} ${p.lato==='short'?'venduta':'comprata'} × ${p.q}: carico ${f(p.c)} `;
+      const b=document.createElement('button');b.textContent='Chiudi';
+      b.onclick=()=>{$('sn').value=sn;$('tk').value=p.o.tk;$('sc').value=p.o.sc;mostraSc();$('q').value=Math.min(p.q,50);$('dt').value=oggi();mostraSc();$('az').value=p.lato==='short'?'BC':'SC';gambe([[null,p.tp]]);$('gambe').querySelector('.st').value=p.st;$('az').scrollIntoView()};
+      e.append(b);d.append(e);
+    }
+    if(ap.length)$('sa').add(new Option(sn,sn));
+  }
+  if(!$('strat').children.length)$('strat').textContent=ops.length?'Nessuna strategia con questo nome.':'Nessuna strategia: salva la prima operazione.';
+  if(!r.aperte.length)$('aperte').textContent='Nessuna posizione aperta.';
+  const nomeS=elenco.includes($('fs').value)?$('fs').value:'';
+  $('fs').textContent='';$('fs').add(new Option('Tutte',''));
+  for(const x of elenco)$('fs').add(new Option(x,x));
+  $('fs').value=nomeS;
+  const viste=ops.filter(o=>!nomeS||(o.sn||o.tk)===nomeS);
+  if(nomeS){
+    const somma=v=>viste.filter(o=>v.includes(o.az)).reduce((t,o)=>t+o.pr*o.q*100,0),comm=viste.reduce((t,o)=>t+o.cm,0),b=somma(['BO','BC']),s=somma(['SO','SC']),date=viste.map(o=>o.dt).sort();
+    riga('storico',`Riepilogo ${nomeS}`,`Netto: ${f(s-b-comm)} $`,`${viste.length} operazioni dal ${date[0].split('-').reverse().join('/')} al ${date.at(-1).split('-').reverse().join('/')} · acquisti ${f(b)} $ · vendite ${f(s)} $ · commissioni ${f(comm)} $`);
+  }
+  for(const o of viste.sort((a,b)=>b.dt.localeCompare(a.dt)||b.id.localeCompare(a.id))){
+    const d=riga('storico',`${o.sn||o.tk}: ${nomi[o.az]} ${o.q} ${o.tp} ${o.tk} ${f(o.st)}`,'',`${o.dt.split('-').reverse().join('/')} · premio ${f(o.pr)} · comm. ${f(o.cm)}`);
+    const b=document.createElement('button');b.textContent='Elimina';
+    b.onclick=async()=>{if(b.textContent==='Elimina'){b.textContent='Confermi?';return}try{await store.del(o.id)}catch{$('msg').textContent='Eliminazione non riuscita.'}};
+    d.prepend(b);
+  }
+  for(const t of new Set(ops.map(o=>o.tk)))$('tks').append(new Option(t));
+  $('sa').value=[...$('sa').options].some(o=>o.value===$('sn').value)?$('sn').value:'';
+  if(r.errore)$('msg').textContent=r.errore;
+  payoff();
+}
+$('salva').onclick=async()=>{
+  const op=$('az').value,senza=op==='EX'||op==='AS';
+  const tk=$('tk').value.trim().toUpperCase(),q=+$('q').value,rate=num($('cm').value||0),sc=$('sc').value,dt=$('dt').value,t0=Date.now();
+  const nuove=[...$('gambe').children].map((g,i)=>{const v=c=>g.querySelector(c).value;return{id:`${t0}-${i}`,sn:$('sn').value.trim()||tk,az:op==='O'?v('.la'):op,tk,tp:v('.tp'),st:num(v('.st')),sc,q,pr:senza?0:v('.pr')?num(v('.pr')):NaN,cm:op==='EX'?0:rate*q,dt,tipo:op==='O'?$('cb').value:''}});
+  if(!pronto){$('msg').textContent='Attendi il caricamento dei dati.';return}
+  if(!tk||!sc||!dt||!(rate>=0)||!(Number.isInteger(q)&&q>0)||nuove.some(o=>!(o.st>0)||!(o.pr>=0))){$('msg').textContent='Completa titolo, scadenza, data, strike e premio di ogni gamba.';return}
+  const e=calcola([...ops,...nuove]).errore;if(e){$('msg').textContent=e;return}
+  $('salva').disabled=true;
+  try{for(const o of nuove)await store.put(o);$('msg').textContent='Operazione salvata.';$('voce').value='';ricorda(nuove[0].sn,tk);$('dt').value=oggi();mostraSc();$('az').value='O';gambe(C[$('cb').value])}
+  catch{$('msg').textContent='Salvataggio non riuscito: controlla lo storico prima di riprovare.'}
+  $('salva').disabled=false;
+};
+
+const C={'Custom':[['SO','PUT']],'Call spread':[['BO','CALL'],['SO','CALL']],'Put spread':[['SO','PUT'],['BO','PUT']],'Straddle':[['SO','CALL'],['SO','PUT']],'Strangle':[['SO','CALL'],['SO','PUT']],'Jade':[['SO','PUT'],['SO','CALL'],['BO','CALL']]};
+for(const k in C){$('cb').add(new Option(k));const b=document.createElement('button');b.textContent=k;b.onclick=()=>{$('cb').value=k;$('cb').onchange()};$('cbb').append(b)}
+const segna=()=>[...$('cbb').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===$('cb').value));
+const dipingi=g=>g.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',g.querySelector('.'+b.dataset.s).value===b.dataset.v));
+$('ft').onchange=$('fs').onchange=()=>disegna();
+$('sa').onchange=()=>{const x=$('sa').value;$('sn').value=x;const o=ops.filter(o=>(o.sn||o.tk)===x).pop();if(o)$('tk').value=o.tk};
+$('rapidi').onclick=e=>{const b=e.target.closest('button');if(b)$('tk').value=b.textContent};
+$('gambe').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const g=b.closest('.g');g.querySelector('.'+b.dataset.s).value=b.dataset.v;dipingi(g)};
+function gambe(l,add){
+  const box=$('gambe');if(!add)box.textContent='';
+  for(const[la,tp]of l){
+    const g=document.createElement('div');g.className='g row';
+    g.innerHTML='<div class="w bt"><button data-s="la" data-v="BO">Buy</button><button data-s="la" data-v="SO">Sell</button><button data-s="tp" data-v="CALL">Call</button><button data-s="tp" data-v="PUT">Put</button></div><select class="la" hidden><option value="SO"></option><option value="BO"></option></select><select class="tp" hidden><option>PUT</option><option>CALL</option></select><label>Strike<input class="st" inputmode="decimal"></label><label>Premio per azione<input class="pr" inputmode="decimal"></label>';
+    if(la)g.querySelector('.la').value=la;else g.querySelectorAll('[data-s=la]').forEach(b=>b.hidden=true);
+    g.querySelector('.tp').value=tp;dipingi(g);box.append(g);
+  }
+}
+$('cb').onchange=()=>{$('az').value='O';gambe(C[$('cb').value]);$('piu').hidden=$('cb').value!=='Custom';segna()};
+$('piu').onclick=()=>gambe([['SO','PUT']],true);
+$('az').onchange=()=>{if($('az').value==='O')gambe(C[$('cb').value]);else{$('cb').value='Custom';$('piu').hidden=true;segna();gambe([[null,'PUT']])}};
+gambe(C.Custom);segna();
+const mesi=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+const parole={un:1,uno:1,una:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10};
+const alias={nvidia:'NVDA',apple:'AAPL',nike:'NKE',tesla:'TSLA',microsoft:'MSFT',amazon:'AMZN',google:'GOOGL',meta:'META'};
+$('leggi').onclick=()=>{
+  const t=$('voce').value.toLowerCase().replace(/(\d) virgola (\d)/g,'$1,$2');
+  const m=r=>t.match(r)?.[1];
+  const az=/assegna|esercita/.test(t)?'AS':/scadut/.test(t)?'EX':/ricompr|compr.*chiud/.test(t)?'BC':/vend.*chiud/.test(t)?'SC':'O';
+  const cb=Object.keys(C).find(k=>t.includes(k.toLowerCase()));
+  $('cb').value=cb||'Custom';$('piu').hidden=$('cb').value!=='Custom';segna();$('az').value=az;
+  if(az==='O')gambe(C[$('cb').value]);else gambe([[null,'PUT']]);
+  const g1=$('gambe').firstChild;
+  if(!cb||cb==='Custom'){if(/\bcall\b/.test(t))g1.querySelector('.tp').value='CALL';if(az==='O'&&/compr|acquist/.test(t))g1.querySelector('.la').value='BO';dipingi(g1)}
+  const sn=m(/strategia (.+?)(?=,|\.| vend| compr| ricompr|$)/);if(sn)$('sn').value=ops.map(o=>o.sn||o.tk).find(x=>x.toLowerCase()===sn)||sn;
+  let q=m(/(\d+|\b\w+) (?:contratt\w+|put\b|call\b)/);q=parole[q]||+q;if(q>=1&&q<=50)$('q').value=q;
+  const n='\\D{0,8}?(\\d+(?:[.,]\\d+)?)';
+  const c=m(new RegExp('commission[ei]'+n));if(c)$('cm').value=c;
+  for(const[cl,k]of[['.st','strike'],['.pr','(?:premio|premi|prezzo)']]){
+    const s=m(new RegExp(k+'\\D{0,8}?(\\d+(?:[.,]\\d+)?(?:(?:\\s+e\\s+|\\s*[/;]\\s*)\\d+(?:[.,]\\d+)?)*)'));
+    s?.split(/\s+e\s+|\s*[\/;]\s*/).forEach((v,i)=>{const g=$('gambe').children[i];if(g)g.querySelector(cl).value=v});
+  }
+  const d=t.match(new RegExp(`(\\d{1,2})\\s+(${mesi.join('|')})\\w*(?:\\s+(\\d{4}))?`));
+  if(d){const mm=String(mesi.indexOf(d[2])+1).padStart(2,'0'),gg=d[1].padStart(2,'0');let y=+(d[3]||oggi().slice(0,4));if(!d[3]&&`${y}-${mm}-${gg}`<oggi())y++;$('sc').value=`${y}-${mm}-${gg}`}
+  const nome=Object.keys(alias).find(a=>t.includes(a));
+  const tk=nome?alias[nome]:m(/(?:titolo|ticker|su|put|call) (?!strike|scad|su\b)([a-z]{1,5})\b/);
+  if(tk)$('tk').value=tk.toUpperCase();
+  mostraSc();$('msg').textContent='Controlla i campi, poi salva.';
+};
+
+const atts={};
+function nodo(tag,testo,padre){const e=document.createElement(tag);if(testo)e.textContent=testo;padre.append(e);return e}
+function payoff(){
+  const r=calcola(ops),nomiP=[...new Set(r.aperte.map(p=>p.sn))];
+  const sn=nomiP.includes($('fp').value)?$('fp').value:nomiP[0];
+  $('fp').textContent='';for(const x of nomiP)$('fp').add(new Option(x,x));
+  const box=$('pay');box.textContent='';
+  if(!sn){box.textContent='Nessuna posizione aperta.';return}
+  $('fp').value=sn;
+  const mie=ops.filter(o=>(o.sn||o.tk)===sn),leg=r.aperte.filter(p=>p.sn===sn);
+  if(new Set(leg.map(p=>p.o.tk)).size>1){box.textContent='Gambe su titoli diversi: il grafico non è calcolabile.';return}
+  const cassa=mie.reduce((t,o)=>t+(o.az==='SO'||o.az==='SC'?1:-1)*o.pr*o.q*100-o.cm,0);
+  const segno=p=>p.lato==='long'?1:-1;
+  const pl=S=>cassa+leg.reduce((t,p)=>t+segno(p)*Math.max(0,p.tp==='CALL'?S-p.st:p.st-S)*p.q*100,0);
+  const k=[...new Set(leg.map(p=>p.st))].sort((a,b)=>a-b),coda=leg.reduce((t,p)=>t+(p.tp==='CALL'?segno(p)*p.q*100:0),0);
+  const ult=k.at(-1),noti=[0,...k].map(pl),be=[];
+  const tutti=[0,...k];
+  for(let i=1;i<tutti.length;i++){const a=noti[i-1],b=noti[i];if(a*b<0)be.push(tutti[i-1]+(tutti[i]-tutti[i-1])*a/(a-b))}
+  if(coda&&pl(ult)*coda<0)be.push(ult-pl(ult)/coda);
+  for(const s of k)if(Math.abs(pl(s))<1e-6)be.push(s);
+  const margine=Math.max((ult-k[0])*.6,ult*.05);
+  const lo=Math.max(0,Math.min(k[0],...be)-margine),hi=Math.max(ult,...be)+margine;
+  const px=[...new Set([lo,hi,...k,...be])].filter(s=>s>=lo&&s<=hi).sort((a,b)=>a-b),py=px.map(pl);
+  const max=Math.max(0,...py),min=Math.min(0,...py),x=s=>10+(s-lo)/(hi-lo)*300,y=v=>20+(max-v)/(max-min||1)*140;
+  let svg=`<svg viewBox="0 0 320 195" style="width:100%;font-size:11px;fill:currentColor" role="img" aria-label="Payoff a scadenza"><line x1="10" x2="310" y1="${y(0)}" y2="${y(0)}" stroke="var(--mut)" stroke-dasharray="4"/>`;
+  for(let i=1;i<px.length;i++)svg+=`<line x1="${x(px[i-1])}" y1="${y(py[i-1])}" x2="${x(px[i])}" y2="${y(py[i])}" stroke-width="3" stroke="var(${py[i-1]+py[i]<0?'--dn':'--up'})"/>`;
+  for(const s of k)svg+=`<text x="${x(s)}" y="175" text-anchor="middle">${s}</text>`;
+  box.innerHTML=svg+`<text x="10" y="12">${Math.round(max)} $</text><text x="10" y="192">${Math.round(min)} $</text></svg>`;
+  nodo('div',`Profitto massimo: ${coda>0?'illimitato':f(Math.max(...noti))+' $'}`,box);
+  nodo('div',`Perdita massima: ${coda<0?'illimitata':f(Math.min(0,...noti))+' $'}`,box);
+  nodo('div',`Pareggio: ${[...new Set(be.map(b=>f(+b.toFixed(2))))].join(' e ')||'nessuno'}`,box);
+  if(new Set(leg.map(p=>p.o.sc)).size>1)nodo('small','Scadenze diverse: il grafico è solo indicativo.',box);
+  if(mie.some(o=>o.az==='AS'))nodo('small',' Le azioni assegnate non sono incluse.',box);
+  const campo=(testo,val)=>{const l=nodo('label',testo,box),i=nodo('input','',l);i.inputMode='decimal';i.value=val||'';return i};
+  const uno=campo('Prezzo del sottostante a scadenza'),ris=nodo('div','',box);
+  uno.oninput=()=>{const s=num(uno.value);ris.textContent=uno.value&&s>=0?`P/L a scadenza: ${f(pl(s))} $`:''};
+  nodo('h2','P/L attuale',box);
+  const chiavi=leg.map(p=>[sn,p.base,p.lato].join('|'));
+  const inp=leg.map((p,i)=>campo(`Prezzo attuale: ${p.lato==='long'?'buy':'sell'} ${p.q} ${p.tp} ${p.st}`,atts[chiavi[i]]));
+  const tot=nodo('div','',box);tot.className='big';
+  const somma=()=>{
+    inp.forEach((i,n)=>atts[chiavi[n]]=i.value);
+    if(inp.some(i=>!i.value||!(num(i.value)>=0))){tot.textContent='';return}
+    const v=cassa+leg.reduce((t,p,n)=>t+segno(p)*num(inp[n].value)*p.q*100,0);
+    tot.textContent=`${f(v)} $`;tot.style.color=v<0?'var(--dn)':'var(--up)';
+  };
+  for(const i of inp){i.oninput=somma;i.onchange=()=>{if(/^\d+$/.test(i.value))i.value=(i.value/100).toFixed(2).replace('.',',');somma()}}
+  somma();
+}
+$('fp').onchange=payoff;
+function attivaFoto(sample){
+  $('foto').hidden=false;
+  $('img').onchange=async()=>{
+    const file=$('img').files[0],box=$('letto');if(!file)return;
+    box.textContent='Leggo lo screenshot…';
+    try{
+      const dati=await sample.json('Lo screenshot mostra posizioni di Interactive Brokers. Estrai solo le gambe in opzioni. Rispondi solo con un array JSON: [{"tk":"XSP","tp":"PUT o CALL","st":600,"sc":"AAAA-MM-GG","q":-1,"pr":1.23,"ultimo":1.10}]. q è negativa se venduta, pr è il prezzo medio per azione, ultimo il prezzo attuale o null. Se un dato non si legge usa null, non inventare. Oggi è '+oggi(),{images:[file]});
+      const valide=dati.filter(d=>d&&typeof d.tk==='string'&&(d.tp==='PUT'||d.tp==='CALL')&&d.st>0&&/^\d{4}-\d\d-\d\d$/.test(d.sc)&&Number.isInteger(d.q)&&d.q&&typeof d.pr==='number'&&d.pr>=0);
+      box.textContent='';
+      if(!valide.length){box.textContent='Non ho trovato gambe leggibili.';return}
+      if(valide.length<dati.length)nodo('small',`${dati.length-valide.length} righe incomplete scartate.`,box);
+      const nome=nodo('input','',nodo('label','Nome strategia',box));nome.value=$('sn').value;
+      const aperte=calcola(ops).aperte;
+      const spunte=valide.map(d=>{
+        const c=aperte.some(p=>p.o.tk===d.tk.toUpperCase()&&p.tp===d.tp&&p.st===d.st&&p.o.sc===d.sc);
+        const l=nodo('label','',box),s=nodo('input','',l);s.type='checkbox';s.checked=!c;s.style.width='auto';
+        l.append(` ${d.q<0?'Sell':'Buy'} ${Math.abs(d.q)} ${d.tk} ${d.tp} ${d.st} ${d.sc.split('-').reverse().join('/')} a ${f(d.pr)}${c?' (già presente)':''}`);return s});
+      const ok=nodo('button','Salva le gambe selezionate',box);ok.className='p';
+      ok.onclick=async()=>{
+        const t=Date.now(),rate=num($('cm').value||0);
+        const nuove=valide.filter((d,i)=>spunte[i].checked).map((d,i)=>({id:`${t}-${i}`,sn:nome.value.trim()||d.tk.toUpperCase(),az:d.q<0?'SO':'BO',tk:d.tk.toUpperCase(),tp:d.tp,st:d.st,sc:d.sc,q:Math.abs(d.q),pr:d.pr,cm:rate*Math.abs(d.q),dt:oggi(),tipo:'Custom'}));
+        if(!pronto||!nuove.length||!(rate>=0))return;
+        ok.disabled=true;
+        for(const d of valide)if(typeof d.ultimo==='number'){const n=nuove.find(o=>o.st===d.st&&o.tp===d.tp);if(n)atts[[n.sn,`${n.tk} ${n.tp} ${f(n.st)} ${n.sc.split('-').reverse().join('/')}`,d.q<0?'short':'long'].join('|')]=String(d.ultimo).replace('.',',')}
+        try{for(const o of nuove)await store.put(o);box.textContent='Gambe salvate.';$('img').value=''}
+        catch{box.textContent='Salvataggio non riuscito: controlla lo storico.'}
+      };
+    }catch{box.textContent='Lettura non riuscita, riprova con un’immagine più nitida.'}
+  };
+}
+(async()=>{
+  const use=async n=>{try{return await window.claude?.use(n)||null}catch{return null}};
+  const[db,user,dict,dl,sample]=await Promise.all(['db','user','dictation','downloads','sample'].map(use));
+  if(sample)sample.limits().then(l=>{if(l.images)attivaFoto(sample)}).catch(()=>{});
+  if(dict){
+    let on=false;$('mic').hidden=false;$('leggi').classList.remove('w');
+    dict.onFinal(({text})=>{$('voce').value=($('voce').value+' '+text).trim()});
+    dict.onState(({state})=>{on=state!=='idle';$('mic').textContent=on?'⏹ Ferma':'🎤 Parla';if(!on&&$('voce').value)$('leggi').click()});
+    $('mic').onclick=()=>{if(on)dict.stop();else dict.start().catch(()=>{$('msg').textContent='Microfono non disponibile: usa il microfono della tastiera.'})};
+  }
+  if(dl){$('csv').hidden=false;$('csv').onclick=()=>{
+    const k=['dt','sn','az','tk','tp','st','sc','q','pr','cm'];
+    const data='data;strategia;azione;titolo;tipo;strike;scadenza;contratti;premio;commissioni\n'+ops.map(o=>k.map(x=>x==='az'?nomi[o.az]:x==='tk'?o.tk.replace(/[^A-Z0-9.]/g,''):x==='sn'?(o.sn||o.tk).replace(/[^\p{L}\p{N} .-]/gu,'').replace(/^-+/,''):typeof o[x]==='number'?String(o[x]).replace('.',','):o[x]).join(';')).join('\n');
+    dl.save({filename:'operazioni-opzioni.csv',data}).catch(()=>{});
+  }}
+  const pronti=()=>{if(!pronto){pronto=true;$('msg').textContent=''}};
+  try{
+    const uid=db&&user?await user.id():null;
+    if(uid){
+      const col=db.collection(`data/users/${uid}/ops`);
+      store={put:o=>db.doc(`data/users/${uid}/ops/${o.id}`).set(o),del:id=>db.doc(`data/users/${uid}/ops/${id}`).delete()};
+      col.onSnapshot(s=>{pronti();ops=s.docs.map(d=>d.data());disegna()},()=>{$('msg').textContent='Non riesco a leggere i dati salvati.'});
+      return;
+    }
+  }catch{}
+  try{ops=JSON.parse(localStorage.getItem('ops'))||[]}catch{}
+  const scrivi=l=>{localStorage.setItem('ops',JSON.stringify(l));ops=l;disegna()};
+  store={put:async o=>scrivi([...ops,o]),del:async id=>scrivi(ops.filter(o=>o.id!==id))};
+  pronti();disegna();
+})();
+</script>
+<main><h2>Backup</h2><div class="g"><button id="exp">Salva backup</button><label>Importa (CSV)<input id="imp" type="file" accept=".csv,text/csv"></label></div>
+</main><script>
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+if(navigator.storage?.persist)navigator.storage.persist();
+document.getElementById('exp').onclick=async()=>{
+  const riga=o=>[o.dt,(o.sn||o.tk).replace(/;/g,' '),nomi[o.az],o.tk,o.tp,o.st,o.sc,o.q,o.pr,o.cm].map(v=>typeof v==='number'?String(v).replace('.',','):v).join(';');
+  const file=new File(['data;strategia;azione;titolo;tipo;strike;scadenza;contratti;premio;commissioni\n'+ops.map(riga).join('\n')],'backup-opzioni-'+oggi()+'.csv',{type:'text/csv'});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch{}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+};
+document.getElementById('imp').onchange=async e=>{
+  const f0=e.target.files[0];if(!f0||!pronto)return;
+  const codici=Object.fromEntries(Object.entries(nomi).map(([k,v])=>[v,k]));
+  const chiave=o=>[o.dt,o.sn||o.tk,o.az,o.tk,o.tp,o.st,o.sc,o.q,o.pr,o.cm].join('|');
+  const gia=ops.map(chiave);let n=0,t=Date.now();
+  for(const r of (await f0.text()).trim().split(/\r?\n/).slice(1)){
+    const[dt,sn,az,tk,tp,st,sc,q,pr,cm]=r.split(';');
+    const o={id:t+'-'+String(n).padStart(4,'0'),dt,sn,az:codici[az],tk,tp,st:num(st),sc,q:+q,pr:num(pr),cm:num(cm),tipo:'Custom'};
+    if(!o.az||!(o.st>0)||!(o.q>0)||!sc)continue;
+    const i=gia.indexOf(chiave(o));if(i>=0){gia.splice(i,1);continue}
+    await store.put(o);n++;
+  }
+  document.getElementById('msg').textContent=n+' operazioni importate.';e.target.value='';
+};
+</script></body></html>
